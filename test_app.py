@@ -21,6 +21,38 @@ def test_create_order(client):
     assert response.json["total_cents"] == 5000
 
 
+def test_create_order_uses_matching_catalog_price(client):
+    response = client.post(
+        "/orders",
+        json={"items": [{"sku": "WIDGET-A", "quantity": 2, "unit_price_cents": 2500}]},
+    )
+
+    assert response.status_code == 201
+    assert response.json["items"][0]["unit_price_cents"] == 2500
+    assert response.json["total_cents"] == 5000
+
+
+def test_create_order_rejects_price_mismatch(client):
+    response = client.post(
+        "/orders",
+        json={"items": [{"sku": "WIDGET-A", "quantity": 2, "unit_price_cents": 1}]},
+    )
+
+    assert response.status_code == 409
+    assert ORDERS == {}
+
+
+@pytest.mark.parametrize("price", ["2500", 2500.0, True, None, [], {}])
+def test_create_order_rejects_malformed_client_price(client, price):
+    response = client.post(
+        "/orders",
+        json={"items": [{"sku": "WIDGET-A", "quantity": 2, "unit_price_cents": price}]},
+    )
+
+    assert response.status_code == 409
+    assert ORDERS == {}
+
+
 def test_get_order(client):
     created = client.post(
         "/orders", json={"items": [{"sku": "DESK-LAMP", "quantity": 1}]}
